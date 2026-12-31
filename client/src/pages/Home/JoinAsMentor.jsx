@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { BRANCH } from "../../constants/Dashboard";
 import { apiGet, apiPost, getErrorMessage } from "../../Service/apiClient";
 import HomePageLayout from "../../components/Home/HomePageLayout";
+import resizeImage from "../../utils/resizeImage";
 
 const emptyForm = {
   name: "", email: "", phone: "", regnumber: "", branch: "",
@@ -26,7 +27,16 @@ const JoinAsMentor = () => {
   }, []);
 
   const onChange = (event) => setForm((current) => ({ ...current, [event.target.name]: event.target.value }));
-
+  const onPhotoChange = async(event) => {
+    const imagefile = event.target.files[0];
+    
+    if(!imagefile){
+      setPhoto(null);
+      return;
+    }
+    const resizedImage = await resizeImage(imagefile);
+    setPhoto(resizedImage);
+  }
   const onSubmit = async (event) => {
     event.preventDefault();
     setFeedback(null);
@@ -96,7 +106,7 @@ const JoinAsMentor = () => {
                 className="mt-1 block w-full rounded-md border border-gray-300 p-2" />
             </label>
             <label className="block font-medium text-gray-800" htmlFor="photo">Profile Photo
-              <input ref={fileInputRef} id="photo" name="photo" type="file" required accept="image/png,image/jpeg,image/jpg" onChange={(e) => { setPhoto(e.target.files?.[0] || null) }}
+              <input ref={fileInputRef} id="photo" name="photo" type="file" required accept="image/png,image/jpeg,image/jpg" onChange={onPhotoChange}
                 className="mt-1 block w-full rounded-md border border-gray-300 p-2" />
             </label>
             <button type="submit" disabled={submitting} className="rounded-md bg-teal-600 px-5 py-2 text-white disabled:opacity-50">
