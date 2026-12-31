@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import JoinAsMentor from "./JoinAsMentor";
 import ConnectWithUs from "./ConnectWithUs";
 import { apiGet, apiPost } from "../../Service/apiClient";
+import resizeImage from "../../utils/resizeImage";
 
 vi.mock("../../Service/apiClient", () => ({
   apiGet: vi.fn(),
@@ -13,9 +14,15 @@ vi.mock("../../Service/apiClient", () => ({
 vi.mock("../../components/Home/HomePageLayout", () => ({
   default: ({ children }) => <div>{children}</div>,
 }));
+vi.mock("../../utils/resizeImage", () => ({
+  default: vi.fn(),
+}));
 
 describe("public mentor and contact forms", () => {
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => {
+    vi.clearAllMocks();
+    resizeImage.mockReset();
+  });
 
   it("submits a mentor application and shows the review confirmation", async () => {
     apiGet.mockResolvedValue({ data: [{ key: "isAcceptingResponse", value: true }] });
@@ -31,8 +38,25 @@ describe("public mentor and contact forms", () => {
     fireEvent.change(screen.getByLabelText(/Password/), { target: { value: "Strong123!" } });
 
     const file = new File(["dummy"], "profile.png", { type: "image/png" });
+    const resizedFile = new File(["resized"], "profile.png", { type: "image/jpeg" });
+    let resolveResize;
+    resizeImage.mockReturnValue(new Promise((resolve) => {
+      resolveResize = resolve;
+    }));
     const photoInput = screen.getByLabelText(/Profile Photo/);
     fireEvent.change(photoInput, { target: { files: [file] } });
+
+    await waitFor(() => {
+      expect(resizeImage).toHaveBeenCalledWith(file);
+      expect(screen.getByRole("button", { name: "Processing photo..." })).toBeDisabled();
+      expect(apiPost).not.toHaveBeenCalled();
+    });
+
+    resolveResize(resizedFile);
+
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "Submit application" })).toBeEnabled();
+    });
 
     fireEvent.submit(screen.getByRole("button", { name: "Submit application" }).closest("form"));
 
@@ -40,7 +64,7 @@ describe("public mentor and contact forms", () => {
       expect(apiPost).toHaveBeenCalledWith("/mentorApplications", expect.any(FormData));
       const payload = apiPost.mock.calls[0][1];
       expect(payload.get("email")).toBe("applicant@example.com");
-      expect(payload.get("photo")).toBe(file);
+      expect(payload.get("photo")).toBe(resizedFile);
     });
     expect(await screen.findByRole("alert")).toHaveTextContent("AP-2026-ABC123");
     expect(screen.getByRole("alert")).toHaveTextContent("emailed this ID");
