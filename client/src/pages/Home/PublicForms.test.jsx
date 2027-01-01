@@ -54,6 +54,8 @@ describe("public mentor and contact forms", () => {
       resolveResize(resizedFile);
     });
 
+    expect(await screen.findByText(/Uploaded image size:/)).toHaveTextContent("0.01 KB");
+
     fireEvent.submit(screen.getByRole("button", { name: "Submit application" }).closest("form"));
 
     await waitFor(() => {
@@ -64,6 +66,22 @@ describe("public mentor and contact forms", () => {
     });
     expect(await screen.findByRole("alert")).toHaveTextContent("AP-2026-ABC123");
     expect(screen.getByRole("alert")).toHaveTextContent("emailed this ID");
+    expect(screen.queryByText(/Uploaded image size:/)).not.toBeInTheDocument();
+  });
+
+  it("shows a compressed-image warning for a resized image over 1 MB", async () => {
+    apiGet.mockResolvedValue({ data: [{ key: "isAcceptingResponse", value: true }] });
+    const largeResizedFile = new File(["x".repeat(1025 * 1024)], "profile.jpg", { type: "image/jpeg" });
+    resizeImage.mockResolvedValue(largeResizedFile);
+    render(<MemoryRouter><JoinAsMentor /></MemoryRouter>);
+
+    await screen.findByLabelText("Name");
+    const file = new File(["dummy"], "profile.png", { type: "image/png" });
+    fireEvent.change(screen.getByLabelText(/Profile Photo/), { target: { files: [file] } });
+
+    expect(await screen.findByText(/Uploaded image size:/)).toHaveTextContent("1025.00 KB");
+    expect(screen.getByText("1025.00 KB")).toHaveClass("text-red-600");
+    expect(screen.getByText("Please upload a compressed image.")).toBeInTheDocument();
   });
 
   it("submits the contact form and shows delivery feedback", async () => {

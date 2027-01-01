@@ -17,6 +17,7 @@ const JoinAsMentor = () => {
   const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState(null);
   const [photo, setPhoto] = useState(null);
+  const [photoSize, setPhotoSize] = useState("");
   const fileInputRef = useRef(null);
 
   useEffect(() => {
@@ -32,9 +33,12 @@ const JoinAsMentor = () => {
     
     if(!imagefile){
       setPhoto(null);
+      setPhotoSize("");
       return;
     }
     const resizedImage = await resizeImage(imagefile);
+    const sizeInKB = (resizedImage.size / 1024).toFixed(2);
+    setPhotoSize(`${sizeInKB} KB`);
     setPhoto(resizedImage);
   }
   const onSubmit = async (event) => {
@@ -51,6 +55,7 @@ const JoinAsMentor = () => {
       setFeedback({ type: "success", text: data.message, applicationId: data.applicationId, emailSent: data.emailSent });
       setForm(emptyForm);
       setPhoto(null);
+      setPhotoSize("");
       if (fileInputRef.current) fileInputRef.current.value = "";
     } catch (error) {
       setFeedback({ type: "error", text: getErrorMessage(error) });
@@ -108,6 +113,17 @@ const JoinAsMentor = () => {
             <label className="block font-medium text-gray-800" htmlFor="photo">Profile Photo
               <input ref={fileInputRef} id="photo" name="photo" type="file" required accept="image/png,image/jpeg,image/jpg" onChange={onPhotoChange}
                 className="mt-1 block w-full rounded-md border border-gray-300 p-2" />
+              {photoSize && (
+                <p className="mt-1 text-sm font-normal">
+                  Uploaded image size:{" "}
+                  <span className={parseFloat(photoSize) > 1024 ? "text-red-600" : "text-green-600"}>
+                    {photoSize}
+                  </span>
+                </p>
+              )}
+              {parseFloat(photoSize) > 1024 && (
+                <p className="mt-1 text-sm font-normal text-red-600">Please upload a compressed image.</p>
+              )}
             </label>
             <button type="submit" disabled={submitting} className="rounded-md bg-teal-600 px-5 py-2 text-white disabled:opacity-50">
               {submitting ? "Submitting..." : "Submit application"}
